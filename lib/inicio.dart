@@ -1,7 +1,7 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:pocket_closet/cadastro.dart';
+import 'package:pocket_closet/login.dart';
 
 class Inicio extends StatefulWidget {
   const Inicio({super.key});
@@ -179,12 +179,16 @@ class TelaBoasVindas extends StatelessWidget {
                       elevation: 3,
                       minimumSize: const Size(double.infinity, 52),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(25),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                     ),
                     onPressed: () {
-                      // Navegar para a tela de login
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const Login()),
+                      );
                     },
+
                     child: const Text(
                       "Já tenho conta",
                       style: TextStyle(
@@ -200,7 +204,7 @@ class TelaBoasVindas extends StatelessWidget {
                       side: const BorderSide(color: roxoPrincipal, width: 1.8),
                       minimumSize: const Size(double.infinity, 52),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(25),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                     ),
                     onPressed: () {
