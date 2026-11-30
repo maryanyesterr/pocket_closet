@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pocket_closet/cadastro.dart';
+import 'package:pocket_closet/dashboard.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -39,14 +41,36 @@ class _LoginState extends State<Login> {
   @override
   void initState() {
     super.initState();
-    // Escuta as alterações nos campos para validar a tela dinamicamente
     _emailController.addListener(_validarFormularioDinamicamente);
     _senhaController.addListener(_validarFormularioDinamicamente);
+    _carregarEmailCadastrado();
   }
+
+  Future<void> _carregarEmailCadastrado() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final emailSalvo = prefs.getString('usuario_email') ?? Cadastro.emailCadastrado;
+      final senhaSalva = prefs.getString('usuario_senha') ?? Cadastro.senhaCadastrada;
+      final nomeSalvo = prefs.getString('usuario_nome') ?? Cadastro.nomeCadastrado;
+
+      if (emailSalvo.isNotEmpty) Cadastro.emailCadastrado = emailSalvo;
+      if (senhaSalva.isNotEmpty) Cadastro.senhaCadastrada = senhaSalva;
+      if (nomeSalvo.isNotEmpty) Cadastro.nomeCadastrado = nomeSalvo;
+
+      if (emailSalvo.isNotEmpty && mounted) {
+        setState(() {
+          _emailController.text = emailSalvo;
+        });
+      }
+      debugPrint('DADOS CARREGADOS NO LOGIN: $emailSalvo');
+    } catch (e) {
+      debugPrint('ERRO AO CARREGAR NO LOGIN: $e');
+    }
+  }
+
 
   @override
   void dispose() {
-    // Limpa os controladores da memória ao sair da tela
     _emailController.removeListener(_validarFormularioDinamicamente);
     _senhaController.removeListener(_validarFormularioDinamicamente);
     _emailController.dispose();
@@ -76,30 +100,73 @@ class _LoginState extends State<Login> {
 
     setState(() => _carregando = true);
 
-    // Simulação de requisição de login (substituir pela sua API/Firebase)
-    await Future.delayed(const Duration(seconds: 2));
+    String emailSalvo = Cadastro.emailCadastrado;
+    String senhaSalva = Cadastro.senhaCadastrada;
+
+    // Busca no armazenamento local caso o app tenha sido fechado e reaberto
+    if (emailSalvo.isEmpty || senhaSalva.isEmpty) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        emailSalvo = prefs.getString('usuario_email') ?? '';
+        senhaSalva = prefs.getString('usuario_senha') ?? '';
+
+        final nomeSalvo = prefs.getString('usuario_nome') ?? '';
+        if (nomeSalvo.isNotEmpty) {
+          Cadastro.nomeCadastrado = nomeSalvo;
+        }
+      } catch (e) {
+        debugPrint('Erro ao ler dados salvos: $e');
+      }
+    }
+
+    final emailDigitado = _emailController.text.trim();
+    final senhaDigitada = _senhaController.text;
+
+    // 1. Verifica se alguma conta já foi criada
+    if (emailSalvo.isEmpty || senhaSalva.isEmpty) {
+      if (!mounted) return;
+      setState(() => _carregando = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Nenhuma conta encontrada. Crie uma conta primeiro.',
+          ),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
+      return;
+    }
+
+    // 2. Valida se o e-mail e a senha digitados conferem com o cadastro
+    if (emailDigitado.toLowerCase() != emailSalvo.toLowerCase() ||
+        senhaDigitada != senhaSalva) {
+      if (!mounted) return;
+      setState(() => _carregando = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('E-mail ou senha incorretos.'),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
+      return;
+    }
 
     if (!mounted) return;
     setState(() => _carregando = false);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Row(
-          children: [
-            Icon(Icons.check_circle_rounded, color: douradoSuave),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Acesso liberado! Bem-vinda(o) de volta.',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: roxoProfundo,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
+    // 3. Tudo válido: entra no Dashboard
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const Dashboard()),
+      (route) => false,
     );
   }
 
@@ -134,7 +201,6 @@ class _LoginState extends State<Login> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Barra indicadora do modal
                 Center(
                   child: Container(
                     width: 42,
@@ -146,8 +212,6 @@ class _LoginState extends State<Login> {
                     ),
                   ),
                 ),
-
-                // Título e descrição
                 const Text(
                   'Redefinir senha',
                   style: TextStyle(
@@ -166,8 +230,6 @@ class _LoginState extends State<Login> {
                   ),
                 ),
                 const SizedBox(height: 20),
-
-                // Campo de e-mail para recuperação
                 TextFormField(
                   controller: emailRecuperacaoController,
                   keyboardType: TextInputType.emailAddress,
@@ -219,8 +281,6 @@ class _LoginState extends State<Login> {
                   ),
                 ),
                 const SizedBox(height: 22),
-
-                // Botão de enviar link
                 SizedBox(
                   width: double.infinity,
                   height: 52,
@@ -291,10 +351,7 @@ class _LoginState extends State<Login> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(
-          color: douradoSuave,
-          width: 2.0,
-        ), // Borda amarela ao clicar
+        borderSide: const BorderSide(color: douradoSuave, width: 2.0),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -307,13 +364,12 @@ class _LoginState extends State<Login> {
     );
   }
 
-  // ==========================================================================
+  //==========================================================================
   // 7. CONSTRUÇÃO PRINCIPAL DA INTERFACE (BUILD)
   // ==========================================================================
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Fundo uniforme contínuo com o cabeçalho (elimina a marca escura nos cantos)
       body: Container(
         width: double.infinity,
         decoration: const BoxDecoration(
@@ -332,7 +388,6 @@ class _LoginState extends State<Login> {
               bottom: false,
               child: Stack(
                 children: [
-                  // Detalhe circular decorativo no canto superior direito
                   Positioned(
                     right: -35,
                     top: -25,
@@ -383,10 +438,7 @@ class _LoginState extends State<Login> {
                   color: Colors.white,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
                   border: Border(
-                    top: BorderSide(
-                      color: douradoSuave,
-                      width: 4.0, // Espessura da borda amarela
-                    ),
+                    top: BorderSide(color: douradoSuave, width: 4.0),
                   ),
                 ),
                 child: TweenAnimationBuilder(
@@ -406,7 +458,7 @@ class _LoginState extends State<Login> {
                     padding: const EdgeInsets.fromLTRB(26, 30, 26, 24),
                     child: Form(
                       key: _formKey,
-                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      autovalidateMode: AutovalidateMode.disabled,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -634,10 +686,9 @@ class _LoginState extends State<Login> {
                                     ),
                             ),
                           ),
-
                           const SizedBox(height: 20),
                           // --------------------------------------------------
-                          // SUB-BLOCO B5: DIVISOR E BOTÃO GOOGLE (SEM LOGO)
+                          // SUB-BLOCO B5: DIVISOR E BOTÃO GOOGLE
                           // --------------------------------------------------
                           Row(
                             children: [
