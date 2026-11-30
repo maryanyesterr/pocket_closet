@@ -1,7 +1,11 @@
-import 'package:flutter/material.dart';
-//import 'package:pocket_closet/tirarFoto.dart';
+import 'dart:convert';
+import 'dart:typed_data';
 
-// Widget com estado (Stateful) porque o usuário vai interagir com a tela (filtrar categorias, favoritar roupas).
+import 'package:flutter/material.dart';
+import 'package:pocket_closet/adicionar_peca.dart';
+import 'package:pocket_closet/informacoes.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 class GuardaRoupa extends StatefulWidget {
   const GuardaRoupa({super.key});
 
@@ -10,28 +14,27 @@ class GuardaRoupa extends StatefulWidget {
 }
 
 class _GuardaRoupaState extends State<GuardaRoupa> {
-  // Guarda qual categoria está ativa no momento. Começa mostrando 'Todos'.
   String categoriaSelecionada = 'Todos';
+  String termoBusca = '';
+  final TextEditingController _buscaController = TextEditingController();
 
-  // Lista de textos que cria o menu de abas horizontal superior.
   final List<String> categorias = [
     'Todos',
     'Blusas',
     'Calças',
     'Vestidos',
     'Casacos',
-    'Sapatos',
+    'Calçados',
     'Acessórios',
   ];
 
-  // Base de dados local (simulada) em formato de Lista de Mapas.
-  // Centraliza as informações para que novos itens apareçam na tela sozinhos.
-  final List<Map<String, dynamic>> minhasPecas = [
+  // Lista inicial com suas peças de exemplo
+  final List<Map<String, dynamic>> _pecasIniciais = [
     {
       'nome': 'Blusa bege',
-      'imagem': 'assets/imgs/blusa_bege.jpg', // Caminho interno da imagem no seu projeto
-      'favorito': true, // Define se o ícone de coração começa preenchido
-      'categoria': 'Blusas', // Categoria usada no filtro automático
+      'imagem': 'assets/imgs/blusa_bege.jpg',
+      'favorito': true,
+      'categoria': 'Blusas',
     },
     {
       'nome': 'Jaqueta azul',
@@ -46,12 +49,6 @@ class _GuardaRoupaState extends State<GuardaRoupa> {
       'categoria': 'Casacos',
     },
     {
-      'nome': 'Calça jeans',
-      'imagem': 'assets/imgs/calca_jeans.jpg',
-      'favorito': false,
-      'categoria': 'Calças',
-    },
-    {
       'nome': 'Vestido preto',
       'imagem': 'assets/imgs/vestido_preto.jpg',
       'favorito': false,
@@ -61,7 +58,7 @@ class _GuardaRoupaState extends State<GuardaRoupa> {
       'nome': 'Tênis branco',
       'imagem': 'assets/imgs/tenis_branco.jpg',
       'favorito': true,
-      'categoria': 'Sapatos',
+      'categoria': 'Calçados',
     },
     {
       'nome': 'Bolsa marrom',
@@ -77,40 +74,164 @@ class _GuardaRoupaState extends State<GuardaRoupa> {
     },
   ];
 
+  List<Map<String, dynamic>> minhasPecas = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarPecas();
+  }
+
+  @override
+  void dispose() {
+    _buscaController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _carregarPecas() async {
+    final prefs = await SharedPreferences.getInstance();
+    final List<String> listaSalva =
+        prefs.getStringList('lista_pecas_closet') ?? [];
+
+    // Busca a lista de exemplos que o usuário já excluiu anteriormente
+    final List<String> exemplosExcluidos =
+        prefs.getStringList('exemplos_excluidos') ?? [];
+
+    final List<Map<String, dynamic>> pecasDoUsuario = listaSalva.map((
+      itemJson,
+    ) {
+      final map = jsonDecode(itemJson) as Map<String, dynamic>;
+      final foto = map['fotoBase64'];
+      if (foto is String && foto.isNotEmpty) {
+        try {
+          final decoded = base64Decode(foto);
+          if (decoded.isNotEmpty) {
+            map['bytes'] = decoded;
+          }
+        } catch (_) {}
+      }
+      return map;
+    }).toList();
+    // Filtra para mostrar apenas os exemplos que NÃO estão na lista de excluídos
+    final exemplosVisiveis = _pecasIniciais
+        .where((exemplo) => !exemplosExcluidos.contains(exemplo['imagem']))
+        .toList();
+
+    if (!mounted) return;
+    setState(() {
+      minhasPecas = [...pecasDoUsuario, ...exemplosVisiveis];
+    });
+  }
+
+  Future<void> _excluirExemplo(Map<String, dynamic> item) async {
+    final prefs = await SharedPreferences.getInstance();
+    final List<String> exemplosExcluidos =
+        prefs.getStringList('exemplos_excluidos') ?? [];
+
+    final String identificador = item['imagem'];
+
+    if (!exemplosExcluidos.contains(identificador)) {
+      exemplosExcluidos.add(identificador);
+      await prefs.setStringList('exemplos_excluidos', exemplosExcluidos);
+    }
+
+    _carregarPecas();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Peça de exemplo removida.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+  }
+
+  void _confirmarExclusaoExemplo(Map<String, dynamic> item) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Peça de exemplo'),
+        content: Text(
+          'A peça "${item['nome']}" é apenas um exemplo e não pode ser editada. Deseja excluí-la do seu guarda-roupa?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _excluirExemplo(item);
+            },
+            child: const Text(
+              'Excluir',
+              style: TextStyle(color: Colors.redAccent),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _alternarFavorito(Map<String, dynamic> item) async {
+    setState(() {
+      item['favorito'] = !(item['favorito'] == true);
+    });
+
+    if (item['id'] != null) {
+      final prefs = await SharedPreferences.getInstance();
+      final List<String> listaSalva = List<String>.of(
+        prefs.getStringList('lista_pecas_closet') ?? [],
+      );
+
+      final int index = listaSalva.indexWhere(
+        (jsonStr) => jsonDecode(jsonStr)['id'] == item['id'],
+      );
+
+      if (index != -1) {
+        final mapSalvo = jsonDecode(listaSalva[index]) as Map<String, dynamic>;
+        mapSalvo['favorito'] = item['favorito'];
+        listaSalva[index] = jsonEncode(mapSalvo);
+        await prefs.setStringList('lista_pecas_closet', listaSalva);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Linha automatizada: se a categoria for 'Todos', pega a lista inteira.
-    // Se for outra, filtra apenas os itens que pertencem à categoria clicada.
-    final pecasFiltradas = categoriaSelecionada == 'Todos'
-        ? minhasPecas
-        : minhasPecas
-              .where((peca) => peca['categoria'] == categoriaSelecionada)
-              .toList();
+    // Filtra por categoria E pelo texto digitado na busca
+    final pecasFiltradas = minhasPecas.where((peca) {
+      final bool bateCategoria =
+          categoriaSelecionada == 'Todos' ||
+          peca['categoria'] == categoriaSelecionada;
+
+      final String nomePeca = (peca['nome'] ?? '').toString().toLowerCase();
+      final bool bateBusca =
+          termoBusca.isEmpty || nomePeca.contains(termoBusca.toLowerCase());
+
+      return bateCategoria && bateBusca;
+    }).toList();
 
     return Scaffold(
-      backgroundColor: Colors.white, // Fundo branco igual ao protótipo
+      backgroundColor: Colors.white,
       body: SafeArea(
-        // SafeArea impede que o conteúdo fique escondido sob a câmera (notch) ou barras do sistema
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 20.0,
-            vertical: 10.0,
-          ), // Margens laterais e verticais
+          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ==================================================
-              // TOPO: BOTÃO DE VOLTAR, TÍTULO E FILTRO
-              // ==================================================
+              // TOPO: LOGO, TÍTULO E FILTRO
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween, // Espaça os elementos (esquerda, centro e direita)
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   SizedBox(
                     width: 60,
                     height: 60,
                     child: Image.asset("assets/imgs/logo.png"),
                   ),
-
                   const Text(
                     "Guarda-roupa",
                     style: TextStyle(
@@ -120,78 +241,72 @@ class _GuardaRoupaState extends State<GuardaRoupa> {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.more_horiz),
+                    icon: const Icon(Icons.tune, color: Colors.purple),
                     onPressed: () {},
                   ),
                 ],
               ),
-              const SizedBox(height: 15), // Espaçador vertical
-              // ==================================================
-              // BARRA DE PESQUISA
-              // ==================================================
+              const SizedBox(height: 15),
+
+              // BARRA DE PESQUISA FUNCIONAL
               Container(
                 decoration: BoxDecoration(
-                  color: const Color(
-                    0xFFF5F5F5,
-                  ), // Cinza bem claro para o fundo da barra
-                  borderRadius: BorderRadius.circular(
-                    30,
-                  ), // Bordas arredondadas ovais
-                  border: Border.all(
-                    color: Colors.amber.shade400,
-                    width: 1.5,
-                  ), // Borda amarela do layout
+                  color: const Color(0xFFF5F5F5),
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: Colors.amber.shade400, width: 1.5),
                 ),
-                child: const TextField(
+                child: TextField(
+                  controller: _buscaController,
+                  onChanged: (valor) {
+                    setState(() {
+                      termoBusca = valor.trim();
+                    });
+                  },
                   decoration: InputDecoration(
                     hintText: "Buscar peças",
-                    hintStyle: TextStyle(color: Colors.grey),
-                    prefixIcon: Icon(
-                      Icons.search,
-                      color: Colors.purple,
-                    ), // Lupa roxa à esquerda
-                    border: InputBorder
-                        .none, // Remove a linha padrão do TextField do Flutter
-                    contentPadding: EdgeInsets.symmetric(
-                      vertical: 14,
-                    ), // Alinha o texto internamente
+                    hintStyle: const TextStyle(color: Colors.grey),
+                    prefixIcon: const Icon(Icons.search, color: Colors.purple),
+                    suffixIcon: termoBusca.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, color: Colors.grey),
+                            onPressed: () {
+                              _buscaController.clear();
+                              setState(() {
+                                termoBusca = '';
+                              });
+                            },
+                          )
+                        : null,
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
               ),
               const SizedBox(height: 20),
 
-              // ==================================================
-              // MENU HORIZONTAL DE CATEGORIAS (Filtro Dinâmico)
-              // ==================================================
+              // MENU HORIZONTAL DE CATEGORIAS
               SizedBox(
-                height: 35, // Define a altura limite para a barra horizontal de botões
+                height: 35,
                 child: ListView.builder(
-                  scrollDirection:
-                      Axis.horizontal, // Faz a lista rolar para os lados
-                  itemCount: categorias
-                      .length, // Quantidade de botões gerados automaticamente
+                  scrollDirection: Axis.horizontal,
+                  itemCount: categorias.length,
                   itemBuilder: (context, index) {
                     final cat = categorias[index];
-                    // Verifica se esta aba específica é a selecionada pelo usuário
                     final bool isSelected = cat == categoriaSelecionada;
 
                     return GestureDetector(
                       onTap: () {
-                        // O setState avisa o Flutter para atualizar e redesenhar a tela com o novo filtro
                         setState(() {
                           categoriaSelecionada = cat;
                         });
                       },
                       child: Container(
-                        margin: const EdgeInsets.only(
-                          right: 15,
-                        ), // Espaço entre um botão e outro
+                        margin: const EdgeInsets.only(right: 15),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          // Se estiver selecionado, fica roxo. Se não, fica um roxo quase invisível de fundo.
                           color: isSelected
                               ? Colors.purple
                               : Colors.purple.withOpacity(0.05),
@@ -200,7 +315,6 @@ class _GuardaRoupaState extends State<GuardaRoupa> {
                         child: Text(
                           cat,
                           style: TextStyle(
-                            // Troca a cor do texto dependendo se o botão está ativo ou inativo
                             color: isSelected ? Colors.white : Colors.purple,
                             fontWeight: isSelected
                                 ? FontWeight.bold
@@ -213,137 +327,197 @@ class _GuardaRoupaState extends State<GuardaRoupa> {
                 ),
               ),
               const SizedBox(height: 20),
-
-              // ==================================================
-              // GRID DE ROUPAS (Grelha de 3 colunas automatizada)
-              // ==================================================
+              // GRID DE ROUPAS (OU MENSAGEM DE VAZIO)
               Expanded(
-                // O Expanded faz a tabela ocupar todo o resto do espaço disponível na tela
-                child: GridView.builder(
-                  itemCount: pecasFiltradas.length, // Renderiza apenas a quantidade de itens do filtro ativo
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount:
-                        3, // Força a exibição de exatamente 3 itens por linha
-                    crossAxisSpacing:
-                        12, // Espaçamento horizontal entre os cards
-                    mainAxisSpacing:
-                        12, // Espaçamento vertical entre as linhas de cards
-                    childAspectRatio: 0.75, // Ajusta o esticamento vertical (largura dividida pela altura)
-                  ),
-                  itemBuilder: (context, index) {
-                    final item = pecasFiltradas[index];
-
-                    return Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(15),
-                        border: Border.all(
-                          color: Colors.amber.shade200,
-                          width: 1,
-                        ), // Borda fina amarelada externa
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.grey.withOpacity(
-                              0.1,
-                            ), // Sombra suave abaixo do card
-                            blurRadius: 4,
-                            offset: const Offset(0, 2),
+                child: pecasFiltradas.isEmpty
+                    ? Center(
+                        child: Text(
+                          termoBusca.isNotEmpty
+                              ? 'Nenhuma peça encontrada para "$termoBusca".'
+                              : 'Nenhuma peça nesta categoria.',
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 15,
                           ),
-                        ],
-                      ),
-                      child: Stack(
-                        // O Stack permite colocar o botão do coração por cima da imagem da roupa
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Center(
-                                    child: Image.asset(
-                                      item['imagem'],
-                                      fit: BoxFit.contain, // Mantém a proporção da imagem sem distorcer
-                                      // Evita que o app quebre se o arquivo físico da imagem não existir ainda:
-                                      errorBuilder:
-                                          (context, error, stackTrace) {
-                                            return const Icon(
-                                              Icons.checkroom,
-                                              size: 40,
-                                              color: Colors.grey,
-                                            );
-                                          },
+                          textAlign: TextAlign.center,
+                        ),
+                      )
+                    : GridView.builder(
+                        itemCount: pecasFiltradas.length,
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 3,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                              childAspectRatio: 0.75,
+                            ),
+                        itemBuilder: (context, index) {
+                          final item = pecasFiltradas[index];
+                          final bool isExemplo = item['id'] == null;
+                          return GestureDetector(
+                            onTap: () async {
+                              if (!isExemplo) {
+                                final pecaParaEditar = Peca.fromMap(item);
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => Informacoes(
+                                      pecaExistente: pecaParaEditar,
                                     ),
                                   ),
+                                );
+                                _carregarPecas();
+                              } else {
+                                _confirmarExclusaoExemplo(item);
+                              }
+                            },
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(15),
+                                border: Border.all(
+                                  color: Colors.amber.shade200,
+                                  width: 1,
                                 ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  item['nome'], // Nome dinâmico obtido da lista
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.grey.withOpacity(0.1),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 2),
                                   ),
-                                  maxLines: 1, // Não deixa o texto quebrar duas linhas
-                                  overflow: TextOverflow.ellipsis, // Corta com "..." se o nome for grande demais
-                                ),
-                              ],
-                            ),
-                          ),
-                          // Posiciona o botão do coração exatamente no canto inferior direito de cada card
-                          Positioned(
-                            bottom: 4,
-                            right: 4,
-                            child: GestureDetector(
-                              onTap: () {
-                                // Inverte o estado de favorito do item ao clicar
-                                setState(() {
-                                  item['favorito'] = !item['favorito'];
-                                });
-                              },
-                              child: Icon(
-                                // Se for favorito exibe o coração cheio, caso contrário exibe apenas o contorno
-                                item['favorito']
-                                    ? Icons.favorite
-                                    : Icons.favorite_border,
-                                size: 18,
-                                color: item['favorito']
-                                    ? Colors.purple
-                                    : Colors.amber,
+                                ],
+                              ),
+                              child: Stack(
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.all(8.0),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          child: Center(
+                                            child:
+                                                (item['bytes'] != null &&
+                                                    (item['bytes'] as Uint8List)
+                                                        .isNotEmpty)
+                                                ? Image.memory(
+                                                    item['bytes'],
+                                                    fit: BoxFit.contain,
+                                                    errorBuilder:
+                                                        (
+                                                          context,
+                                                          error,
+                                                          stackTrace,
+                                                        ) {
+                                                          return const Icon(
+                                                            Icons.checkroom,
+                                                            size: 40,
+                                                            color: Colors.grey,
+                                                          );
+                                                        },
+                                                  )
+                                                : Image.asset(
+                                                    item['imagem'] ?? '',
+                                                    fit: BoxFit.contain,
+                                                    errorBuilder:
+                                                        (
+                                                          context,
+                                                          error,
+                                                          stackTrace,
+                                                        ) {
+                                                          return const Icon(
+                                                            Icons.checkroom,
+                                                            size: 40,
+                                                            color: Colors.grey,
+                                                          );
+                                                        },
+                                                  ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          item['nome'] ?? 'Peça',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  // BOTÃO DE EXCLUIR (APENAS PARA EXEMPLOS)
+                                  if (isExemplo)
+                                    Positioned(
+                                      top: 4,
+                                      right: 4,
+                                      child: GestureDetector(
+                                        onTap: () =>
+                                            _confirmarExclusaoExemplo(item),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(4),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withOpacity(
+                                              0.85,
+                                            ),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.delete_outline,
+                                            size: 16,
+                                            color: Colors.redAccent,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  // BOTÃO DE FAVORITAR
+                                  Positioned(
+                                    bottom: 4,
+                                    right: 4,
+                                    child: GestureDetector(
+                                      onTap: () => _alternarFavorito(item),
+                                      child: Icon(
+                                        item['favorito'] == true
+                                            ? Icons.favorite
+                                            : Icons.favorite_border,
+                                        size: 18,
+                                        color: item['favorito'] == true
+                                            ? Colors.purple
+                                            : Colors.amber,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                        ],
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
               ),
-              // ==================================================
               // BOTÃO INFERIOR ROXO: ADICIONAR PEÇA
-              // ==================================================
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10.0),
                 child: SizedBox(
-                  width: double.infinity, // Ocupa a largura total da tela
+                  width: double.infinity,
                   height: 48,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor:
-                          Colors.purple, // Cor roxa principal do botão
+                      backgroundColor: Colors.purple,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          25,
-                        ), // Bordas arredondadas do botão
+                        borderRadius: BorderRadius.circular(25),
                       ),
                     ),
-                    onPressed: () {
-                     // Navigator.push(
-                     //   context,
-                     //   MaterialPageRoute(
-                     //     builder: (context) =>
-                     //         const TirarFoto(iniciarAutomaticamente: true),
-                     //   ),
-                     // );
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              const TirarFoto(iniciarAutomaticamente: false),
+                        ),
+                      );
+                      _carregarPecas();
                     },
                     child: const Text(
                       "Adicionar peça",

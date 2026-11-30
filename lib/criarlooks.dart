@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Widget Stateful porque gerencia campos de texto preenchíveis e estados de seleção
 class CriarLook extends StatefulWidget {
@@ -14,7 +18,7 @@ class _CriarLookState extends State<CriarLook> {
     text: "Look casual",
   );
   final TextEditingController _ocasiaoController = TextEditingController(
-    text: "Passeio / Dia a dia",
+    text: "Casual",
   );
   final TextEditingController _anotacoesController = TextEditingController(
     text: "Confortável e perfeito para dias frios",
@@ -22,19 +26,56 @@ class _CriarLookState extends State<CriarLook> {
 
   // Lista que gera os botões redondos de categorias superiores automaticamente
   final List<Map<String, dynamic>> categoriasDeSelecao = [
-    {'nome': 'Blusas', 'icone': Icons.checkroom_outlined},
-    {'nome': 'Calças', 'icone': Icons.accessibility_new_outlined},
-    {'nome': 'Calçados', 'icone': Icons.directions_walk_outlined},
-    {'nome': 'Acessórios', 'icone': Icons.watch_outlined},
+    {'nome': 'Blusas', 'chave': 'blusa', 'icone': Icons.checkroom_outlined},
+    {
+      'nome': 'Calças',
+      'chave': 'calca',
+      'icone': Icons.accessibility_new_outlined,
+    },
+    {
+      'nome': 'Calçados',
+      'chave': 'calcado',
+      'icone': Icons.directions_walk_outlined,
+    },
+    {'nome': 'Acessórios', 'chave': 'bolsa', 'icone': Icons.watch_outlined},
   ];
 
-  // Map simulando as peças de roupa selecionadas atualmente para compor o look central
-  final Map<String, String> lookSelecionado = {
-    'blusa': 'assets/img/blusa_bege.png',
-    'calca': 'assets/img/jeans_claro.png',
-    'bolsa': 'assets/img/bolsa_marrom.png',
-    'calcado': 'assets/img/tenis_branco.png',
+  // Map armazenando as peças selecionadas atualmente para compor o look central.
+  // Cada slot aceita caminho de asset ('asset') ou foto real salva no closet ('base64').
+  final Map<String, Map<String, String>> lookSelecionado = {
+    'blusa': {'tipo': 'asset', 'valor': 'assets/img/blusa_bege.png'},
+    'calca': {'tipo': 'asset', 'valor': 'assets/img/calca_jeans.png'},
+    'bolsa': {'tipo': 'asset', 'valor': 'assets/img/bolsa_marrom.png'},
+    'calcado': {'tipo': 'asset', 'valor': 'assets/img/tenis_branco.png'},
   };
+
+  // Peças carregadas do guarda-roupa do usuário (SharedPreferences)
+  List<Map<String, dynamic>> pecasDoCloset = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarPecasDoCloset();
+  }
+
+  Future<void> _carregarPecasDoCloset() async {
+    final prefs = await SharedPreferences.getInstance();
+    final List<String> listaSalva =
+        prefs.getStringList('lista_pecas_closet') ?? <String>[];
+
+    final List<Map<String, dynamic>> carregadas = [];
+    for (final itemJson in listaSalva) {
+      try {
+        final map = jsonDecode(itemJson) as Map<String, dynamic>;
+        carregadas.add(map);
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    setState(() {
+      pecasDoCloset = carregadas;
+    });
+  }
 
   @override
   void dispose() {
@@ -43,6 +84,170 @@ class _CriarLookState extends State<CriarLook> {
     _ocasiaoController.dispose();
     _anotacoesController.dispose();
     super.dispose();
+  }
+
+  String _obterDataAtual() {
+    final agora = DateTime.now();
+    final dia = agora.day.toString().padLeft(2, '0');
+    final mes = agora.month.toString().padLeft(2, '0');
+    return '$dia/$mes/${agora.year}';
+  }
+
+  // Abre um modal inferior para escolher uma peça do guarda-roupa para o quadrante clicado
+  void _abrirSeletorDePeca(String nomeCategoria, String chaveSlot) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Selecionar $nomeCategoria',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black,
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (pecasDoCloset.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24.0),
+                  child: Center(
+                    child: Text(
+                      'Nenhuma peça salva no guarda-roupa ainda.\nUsando peças padrão do app.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.grey, fontSize: 14),
+                    ),
+                  ),
+                )
+              else
+                SizedBox(
+                  height: 220,
+                  child: GridView.builder(
+                    itemCount: pecasDoCloset.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.85,
+                        ),
+                    itemBuilder: (context, index) {
+                      final peca = pecasDoCloset[index];
+                      final String base64Str = (peca['fotoBase64'] ?? '')
+                          .toString();
+                      final String caminhoAsset = (peca['imagem'] ?? '')
+                          .toString();
+
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            if (base64Str.isNotEmpty) {
+                              lookSelecionado[chaveSlot] = {
+                                'tipo': 'base64',
+                                'valor': base64Str,
+                              };
+                            } else if (caminhoAsset.isNotEmpty) {
+                              lookSelecionado[chaveSlot] = {
+                                'tipo': 'asset',
+                                'valor': caminhoAsset,
+                              };
+                            }
+                          });
+                          Navigator.pop(context);
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF7F4F0),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.amber.shade200),
+                          ),
+                          padding: const EdgeInsets.all(8),
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: base64Str.isNotEmpty
+                                    ? Image.memory(
+                                        base64Decode(base64Str),
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (_, __, ___) =>
+                                            const Icon(
+                                              Icons.checkroom,
+                                              color: Colors.grey,
+                                            ),
+                                      )
+                                    : Image.asset(
+                                        caminhoAsset,
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (_, __, ___) =>
+                                            const Icon(
+                                              Icons.checkroom,
+                                              color: Colors.grey,
+                                            ),
+                                      ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                (peca['nome'] ?? 'Peça').toString(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _salvarLook() {
+    final String nomeLook = _nomeController.text.trim().isEmpty
+        ? 'Look sem nome'
+        : _nomeController.text.trim();
+    final String ocasiaoLook = _ocasiaoController.text.trim().isEmpty
+        ? 'Casual'
+        : _ocasiaoController.text.trim();
+    final String anotacoesLook = _anotacoesController.text.trim();
+
+    // Cria o mapa completo do look para ser enviado de volta à tela MeusLooks
+    final Map<String, dynamic> novoLook = {
+      'id': DateTime.now().millisecondsSinceEpoch.toString(),
+      'titulo': nomeLook,
+      'categoria': ocasiaoLook,
+      'anotacoes': anotacoesLook,
+      'data': _obterDataAtual(),
+      'favorito': false,
+      'isPeca': false,
+      'pecas': [
+        lookSelecionado['blusa']!,
+        lookSelecionado['calca']!,
+        lookSelecionado['bolsa']!,
+        lookSelecionado['calcado']!,
+      ],
+    };
+
+    debugPrint('Salvando Look: $nomeLook | $ocasiaoLook | $anotacoesLook');
+
+    // Retorna para a tela MeusLooks enviando o novo card criado
+    Navigator.pop(context, novoLook);
   }
 
   @override
@@ -92,7 +297,6 @@ class _CriarLookState extends State<CriarLook> {
                   ],
                 ),
                 const SizedBox(height: 20),
-
                 // ==================================================
                 // BARRA HORIZONTAL DE SELEÇÃO DE CATEGORIAS
                 // ==================================================
@@ -100,40 +304,45 @@ class _CriarLookState extends State<CriarLook> {
                   mainAxisAlignment: MainAxisAlignment
                       .spaceAround, // Distribui igualmente os botões redondos
                   children: categoriasDeSelecao.map((cat) {
-                    return Column(
-                      children: [
-                        Container(
-                          width: 50,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.grey.shade300,
-                              width: 1,
-                            ), // Contorno cinza suave
+                    return GestureDetector(
+                      onTap: () => _abrirSeletorDePeca(
+                        cat['nome'] as String,
+                        cat['chave'] as String,
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.grey.shade300,
+                                width: 1,
+                              ), // Contorno cinza suave
+                            ),
+                            child: Icon(
+                              cat['icone'],
+                              color: Colors.purple,
+                              size: 24,
+                            ), // Ícone representativo
                           ),
-                          child: Icon(
-                            cat['icone'],
-                            color: Colors.purple,
-                            size: 24,
-                          ), // Ícone representativo
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          cat['nome'],
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.black87,
-                            fontWeight: FontWeight.w500,
+                          const SizedBox(height: 6),
+                          Text(
+                            cat['nome'],
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.black87,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     );
                   }).toList(),
                 ),
                 const SizedBox(height: 25),
-
                 // ==================================================
                 // PAINEL CENTRAL DE VISUALIZAÇÃO DO LOOK (Quadrante 2x2)
                 // ==================================================
@@ -162,7 +371,6 @@ class _CriarLookState extends State<CriarLook> {
                   ),
                 ),
                 const SizedBox(height: 25),
-
                 // ==================================================
                 // FORMULÁRIO: CAMPOS DE TEXTO AUTOMATIZADOS (TextFields)
                 // ==================================================
@@ -172,7 +380,6 @@ class _CriarLookState extends State<CriarLook> {
                 const SizedBox(height: 16),
                 _construirCampoDeTexto("Anotações", _anotacoesController),
                 const SizedBox(height: 30),
-
                 // ==================================================
                 // BOTÃO INFERIOR ROXO: SALVAR LOOK
                 // ==================================================
@@ -193,17 +400,7 @@ class _CriarLookState extends State<CriarLook> {
                         ), // Bordas arredondadas e ovais
                       ),
                     ),
-                    onPressed: () {
-                      // Processamento Automatizado: Coleta os dados finais dos controladores
-                      final String nomeLook = _nomeController.text;
-                      final String ocasiaoLook = _ocasiaoController.text;
-                      final String anotacoesLook = _anotacoesController.text;
-
-                      // Aqui você pode enviar estas variáveis para salvar no banco de dados
-                      debugPrint(
-                        'Salvando Look: $nomeLook | $ocasiaoLook | $anotacoesLook',
-                      );
-                    },
+                    onPressed: _salvarLook,
                     child: const Text(
                       "Salvar look",
                       style: TextStyle(
@@ -224,10 +421,30 @@ class _CriarLookState extends State<CriarLook> {
   }
 
   // Função auxiliar para criar os blocos de imagem internos do painel central
-  Widget _construirItemDoLook(String caminhoImagem) {
+  Widget _construirItemDoLook(Map<String, String> pecaData) {
+    final String tipo = pecaData['tipo'] ?? 'asset';
+    final String valor = pecaData['valor'] ?? '';
+    if (tipo == 'base64' && valor.isNotEmpty) {
+      try {
+        final Uint8List bytes = base64Decode(valor);
+        return Center(
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) {
+              return const Icon(Icons.checkroom, size: 48, color: Colors.grey);
+            },
+          ),
+        );
+      } catch (_) {
+        return const Center(
+          child: Icon(Icons.checkroom, size: 48, color: Colors.grey),
+        );
+      }
+    }
     return Center(
       child: Image.asset(
-        caminhoImagem,
+        valor,
         fit: BoxFit.contain,
         // Fallback: se a imagem física não existir na pasta assets, coloca um cabide cinza para o app não quebrar
         errorBuilder: (context, error, stackTrace) {

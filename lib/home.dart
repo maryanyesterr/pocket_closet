@@ -285,10 +285,8 @@ class _GuardaRoupaState extends State<Home> {
                   ),
                   const SizedBox(width: 4),
                   IconButton(
-                    icon: const Icon(
-                      Icons.more_vert,
+                    icon: const Icon(Icons.more_horiz),
                       color: Color.fromRGBO(45, 0, 92, 1),
-                    ),
                     onPressed: () async {
                       await Navigator.push(
                         context,
