@@ -81,7 +81,6 @@ class _ClimaLocalizacaoState extends State<ClimaLocalizacao> {
   Future<void> carregarConfiguracoes() async {
     try {
       final bool ativada = await ClimaLocalizacaoService.localizacaoAtivada();
-
       final permissao = await ClimaLocalizacaoService.verificarPermissao();
 
       if (!mounted) return;
@@ -91,7 +90,7 @@ class _ClimaLocalizacaoState extends State<ClimaLocalizacao> {
         statusPermissao = descricaoPermissao(permissao);
         statusLocalizacao = ativada
             ? 'Localização automática ativada'
-            : 'Usando cidade padrão';
+            : 'Usando cidade padrão (Belo Horizonte, MG)';
       });
     } catch (e) {
       debugPrint('Erro ao carregar localização: $e');
@@ -116,29 +115,30 @@ class _ClimaLocalizacaoState extends State<ClimaLocalizacao> {
       case LocationPermission.always:
       case LocationPermission.whileInUse:
         return 'Permissão concedida';
-
       case LocationPermission.denied:
         return 'Permissão não concedida';
-
       case LocationPermission.deniedForever:
         return 'Permissão bloqueada';
-
       default:
         return 'Permissão indisponível';
     }
   }
 
   void mostrarMensagem(String mensagem) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(mensagem)));
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(mensagem),
+        backgroundColor: const Color(0xFF4A1A94),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Future<void> alterarLocalizacao(bool ativar) async {
     if (carregando) return;
 
-    setState(() {
-      carregando = true;
-    });
+    setState(() => carregando = true);
 
     try {
       if (ativar) {
@@ -155,7 +155,7 @@ class _ClimaLocalizacaoState extends State<ClimaLocalizacao> {
         usarLocalizacao = ativar;
         statusLocalizacao = ativar
             ? 'Localização automática ativada'
-            : 'Usando cidade padrão';
+            : 'Usando cidade padrão (Belo Horizonte, MG)';
       });
 
       mostrarMensagem(
@@ -163,13 +163,10 @@ class _ClimaLocalizacaoState extends State<ClimaLocalizacao> {
       );
     } catch (e) {
       if (!mounted) return;
-
       mostrarMensagem(e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) {
-        setState(() {
-          carregando = false;
-        });
+        setState(() => carregando = false);
         await carregarConfiguracoes();
       }
     }
@@ -181,26 +178,18 @@ class _ClimaLocalizacaoState extends State<ClimaLocalizacao> {
       return;
     }
 
-    setState(() {
-      carregando = true;
-    });
+    setState(() => carregando = true);
 
     try {
       await ClimaLocalizacaoService.obterLocalizacao(solicitarPermissao: true);
-
       if (!mounted) return;
-
       mostrarMensagem('Localização atualizada!');
     } catch (e) {
       if (!mounted) return;
-
       mostrarMensagem(e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) {
-        setState(() {
-          carregando = false;
-        });
-
+        setState(() => carregando = false);
         await carregarConfiguracoes();
       }
     }
@@ -218,183 +207,173 @@ class _ClimaLocalizacaoState extends State<ClimaLocalizacao> {
         ? Colors.white
         : const Color.fromRGBO(45, 0, 92, 1);
 
-    const Color corAmarelo = Color.fromRGBO(247, 207, 67, 1);
-
+    const Color corAmarelo = Color(0xFFF7CF43);
     final Color corDivisor = temaEscuro ? Colors.white24 : Colors.black12;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Image.asset(
-                    "Assets/logo/logo.png",
-                    width: 60,
-                    height: 60,
-                  ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // TOPO
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Image.asset(
+                  "assets/imgs/logo.png",
+                  width: 56,
+                  height: 56,
                 ),
-
-                const SizedBox(height: 8),
-
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: IconButton(
-                        icon: Icon(
-                          Icons.arrow_back_ios_new,
-                          size: 18,
-                          color: corTexto,
-                        ),
-                        onPressed: () {
-                          Navigator.pop(context);
-                        },
-                      ),
-                    ),
-
-                    Text(
-                      'Clima e Localização',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+              ),
+              const SizedBox(height: 8),
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      icon: Icon(
+                        Icons.arrow_back_ios_new,
+                        size: 18,
                         color: corTexto,
                       ),
+                      onPressed: () => Navigator.pop(context),
                     ),
+                  ),
+                  Text(
+                    'Clima e Localização',
+                    style: TextStyle(
+                      fontFamily: 'AbrilFatface',
+                      fontSize: 22,
+                      color: corTexto,
+                    ),
+                  ),
+                ],
+              ),
 
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Icon(Icons.more_horiz, size: 24, color: corTexto),
-                    ),
-                  ],
+              const SizedBox(height: 36),
+
+              // LOCALIZAÇÃO
+              Text(
+                'Localização',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: corTexto,
                 ),
+              ),
+              const SizedBox(height: 12),
 
-                const SizedBox(height: 48),
-
-                Text(
-                  'Localização',
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: Icon(
+                  Icons.location_on_outlined,
+                  color: corRoxo,
+                  size: 24,
+                ),
+                title: Text(
+                  'Usar minha localização',
                   style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: corTexto,
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: Icon(
-                    Icons.location_on_outlined,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
                     color: corRoxo,
-                    size: 24,
                   ),
-                  title: Text(
-                    'Usar minha localização',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: corRoxo,
-                    ),
-                  ),
-                  subtitle: Text(
-                    'Mostrar o clima da minha região',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: corRoxo.withValues(alpha: 0.75),
-                    ),
-                  ),
-                  value: usarLocalizacao,
-                  activeTrackColor: corRoxo,
-                  activeThumbColor: Colors.white,
-                  onChanged: carregando ? null : alterarLocalizacao,
                 ),
-
-                Divider(color: corDivisor, height: 1, thickness: 1),
-
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    Icons.shield_outlined,
-                    color: corRoxo,
-                    size: 24,
-                  ),
-                  title: Text(
-                    'Permissão de localização',
-                    style: TextStyle(fontSize: 16, color: corRoxo),
-                  ),
-                  subtitle: Text(
-                    statusPermissao,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: corRoxo.withValues(alpha: 0.75),
-                    ),
-                  ),
-                  trailing: Icon(Icons.info_outline, color: corAmarelo),
-                ),
-                Divider(color: corDivisor, height: 1, thickness: 1),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.refresh, color: corRoxo, size: 24),
-                  title: Text(
-                    'Atualizar localização',
-                    style: TextStyle(fontSize: 16, color: corRoxo),
-                  ),
-                  trailing: Icon(Icons.chevron_right, color: corAmarelo),
-                  onTap: carregando ? null : atualizarLocalizacao,
-                ),
-                Divider(color: corDivisor, height: 1, thickness: 1),
-                const SizedBox(height: 48),
-                Text(
-                  'Informações do clima',
+                subtitle: Text(
+                  'Mostrar o clima exato da minha região',
                   style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: corTexto,
+                    fontSize: 12,
+                    color: corRoxo.withValues(alpha: 0.75),
                   ),
                 ),
-                const SizedBox(height: 16),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.cloud_outlined, color: corRoxo, size: 24),
-                  title: Text(
-                    'Clima na tela inicial',
-                    style: TextStyle(fontSize: 16, color: corRoxo),
-                  ),
-                  subtitle: Text(
-                    statusLocalizacao,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: corRoxo.withValues(alpha: 0.75),
-                    ),
+                value: usarLocalizacao,
+                activeTrackColor: corRoxo,
+                activeThumbColor: Colors.white,
+                onChanged: carregando ? null : alterarLocalizacao,
+              ),
+              Divider(color: corDivisor, height: 1, thickness: 1),
+
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.shield_outlined, color: corRoxo, size: 24),
+                title: Text(
+                  'Permissão de localização',
+                  style: TextStyle(fontSize: 16, color: corRoxo),
+                ),
+                subtitle: Text(
+                  statusPermissao,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: corRoxo.withValues(alpha: 0.75),
                   ),
                 ),
-                Divider(color: corDivisor, height: 1, thickness: 1),
-                const SizedBox(height: 48),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: corRoxo.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    'Sua localização será utilizada apenas para '
-                    'consultar o clima da sua região. '
-                    'Você pode desativar essa opção quando quiser.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: corTexto),
+                trailing: const Icon(Icons.info_outline, color: corAmarelo),
+              ),
+              Divider(color: corDivisor, height: 1, thickness: 1),
+
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.refresh, color: corRoxo, size: 24),
+                title: Text(
+                  'Atualizar localização',
+                  style: TextStyle(fontSize: 16, color: corRoxo),
+                ),
+                trailing: const Icon(Icons.chevron_right, color: corAmarelo),
+                onTap: carregando ? null : atualizarLocalizacao,
+              ),
+              Divider(color: corDivisor, height: 1, thickness: 1),
+              const SizedBox(height: 36),
+              // INFORMAÇÕES DO CLIMA
+              Text(
+                'Informações do clima',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: corTexto,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.cloud_outlined, color: corRoxo, size: 24),
+                title: Text(
+                  'Clima na tela inicial',
+                  style: TextStyle(fontSize: 16, color: corRoxo),
+                ),
+                subtitle: Text(
+                  statusLocalizacao,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: corRoxo.withValues(alpha: 0.75),
                   ),
                 ),
-                const SizedBox(height: 24),
-              ],
-            ),
+              ),
+              Divider(color: corDivisor, height: 1, thickness: 1),
+              const SizedBox(height: 36),
+              // AVISO DE PRIVACIDADE
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: corRoxo.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: corAmarelo.withValues(alpha: 0.6),
+                    width: 1.2,
+                  ),
+                ),
+                child: Text(
+                  'Sua localização será utilizada apenas para '
+                  'consultar o clima da sua região. '
+                  'Você pode desativar essa opção quando quiser.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: corTexto),
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
           ),
         ),
       ),

@@ -36,7 +36,6 @@ class _TirarFotoState extends State<TirarFoto> {
     final decoded = img.decodeImage(bytesOriginais);
     if (decoded == null) return base64Encode(bytesOriginais);
 
-    // Redimensiona mantendo a proporção (largura máxima de 500px)
     final resized = decoded.width > 500
         ? img.copyResize(decoded, width: 500)
         : decoded;
@@ -53,7 +52,6 @@ class _TirarFotoState extends State<TirarFoto> {
       final XFile? foto = await _picker.pickImage(source: origem);
 
       if (foto == null) {
-        // Usuário cancelou
         if (mounted) setState(() => _isProcessando = false);
         return;
       }
@@ -81,19 +79,32 @@ class _TirarFotoState extends State<TirarFoto> {
 
   @override
   Widget build(BuildContext context) {
+    final bool temaEscuro = Theme.of(context).brightness == Brightness.dark;
+    const Color roxoPrincipal = Color(0xFF4A1A94);
+    const Color dourado = Color(0xFFF7CF43);
+    final Color corTitulo =
+        temaEscuro ? Colors.white : const Color(0xFF2D005C);
+
     return Scaffold(
-      backgroundColor: const Color(0xFFFAF6EE),
       appBar: AppBar(
-        title: const Text('Adicionar Foto da Peça'),
-        backgroundColor: Colors.purple,
-        foregroundColor: Colors.white,
+        title: Text(
+          'Adicionar Foto da Peça',
+          style: TextStyle(
+            fontFamily: 'AbrilFatface',
+            fontSize: 21,
+            color: corTitulo,
+          ),
+        ),
+        centerTitle: true,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
       ),
       body: Center(
         child: _isProcessando
             ? const Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  CircularProgressIndicator(color: Colors.purple),
+                  CircularProgressIndicator(color: roxoPrincipal),
                   SizedBox(height: 16),
                   Text('Processando imagem...'),
                 ],
@@ -103,45 +114,58 @@ class _TirarFotoState extends State<TirarFoto> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(
-                      Icons.checkroom_rounded,
-                      size: 80,
-                      color: Colors.purple,
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Como deseja adicionar a peça?',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: temaEscuro
+                            ? const Color(0xFF1F1A2C)
+                            : Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: dourado, width: 2),
+                      ),
+                      child: Icon(
+                        Icons.checkroom_rounded,
+                        size: 72,
+                        color: temaEscuro ? dourado : roxoPrincipal,
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Como deseja adicionar a peça?',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'AbrilFatface',
+                        fontSize: 22,
+                        color: corTitulo,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Tire uma foto agora ou escolha uma imagem da sua galeria.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: temaEscuro ? Colors.white70 : Colors.black54,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
                     SizedBox(
                       width: double.infinity,
-                      height: 50,
+                      height: 52,
                       child: ElevatedButton.icon(
                         onPressed: () => _capturarImagem(ImageSource.camera),
-                        icon: const Icon(Icons.camera_alt),
+                        icon: const Icon(Icons.camera_alt, color: dourado),
                         label: const Text('Tirar Foto com a Câmera'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.purple,
-                          foregroundColor: Colors.white,
-                        ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     SizedBox(
                       width: double.infinity,
-                      height: 50,
+                      height: 52,
                       child: OutlinedButton.icon(
                         onPressed: () => _capturarImagem(ImageSource.gallery),
                         icon: const Icon(Icons.photo_library),
                         label: const Text('Escolher da Galeria / Arquivos'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.purple,
-                          side: const BorderSide(color: Colors.purple),
-                        ),
                       ),
                     ),
                   ],

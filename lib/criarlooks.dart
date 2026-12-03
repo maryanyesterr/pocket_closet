@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Widget Stateful porque gerencia campos de texto preenchíveis e estados de seleção
 class CriarLook extends StatefulWidget {
   const CriarLook({super.key});
 
@@ -13,7 +12,6 @@ class CriarLook extends StatefulWidget {
 }
 
 class _CriarLookState extends State<CriarLook> {
-  // Controladores para capturar e automatizar os textos digitados nos formulários
   final TextEditingController _nomeController = TextEditingController(
     text: "Look casual",
   );
@@ -24,7 +22,6 @@ class _CriarLookState extends State<CriarLook> {
     text: "Confortável e perfeito para dias frios",
   );
 
-  // Lista que gera os botões redondos de categorias superiores automaticamente
   final List<Map<String, dynamic>> categoriasDeSelecao = [
     {'nome': 'Blusas', 'chave': 'blusa', 'icone': Icons.checkroom_outlined},
     {
@@ -40,16 +37,13 @@ class _CriarLookState extends State<CriarLook> {
     {'nome': 'Acessórios', 'chave': 'bolsa', 'icone': Icons.watch_outlined},
   ];
 
-  // Map armazenando as peças selecionadas atualmente para compor o look central.
-  // Cada slot aceita caminho de asset ('asset') ou foto real salva no closet ('base64').
   final Map<String, Map<String, String>> lookSelecionado = {
-    'blusa': {'tipo': 'asset', 'valor': 'assets/img/blusa_bege.png'},
-    'calca': {'tipo': 'asset', 'valor': 'assets/img/calca_jeans.png'},
-    'bolsa': {'tipo': 'asset', 'valor': 'assets/img/bolsa_marrom.png'},
-    'calcado': {'tipo': 'asset', 'valor': 'assets/img/tenis_branco.png'},
+    'blusa': {'tipo': 'asset', 'valor': 'assets/imgs/blusa_bege.jpg'},
+    'calca': {'tipo': 'asset', 'valor': 'assets/imgs/jaqueta_azul.jpg'},
+    'bolsa': {'tipo': 'asset', 'valor': 'assets/imgs/bolsa_marrom.jpg'},
+    'calcado': {'tipo': 'asset', 'valor': 'assets/imgs/tenis_branco.jpg'},
   };
 
-  // Peças carregadas do guarda-roupa do usuário (SharedPreferences)
   List<Map<String, dynamic>> pecasDoCloset = [];
 
   @override
@@ -79,7 +73,6 @@ class _CriarLookState extends State<CriarLook> {
 
   @override
   void dispose() {
-    // Descarta os controladores ao fechar a tela para evitar vazamento de memória (memory leak)
     _nomeController.dispose();
     _ocasiaoController.dispose();
     _anotacoesController.dispose();
@@ -93,13 +86,15 @@ class _CriarLookState extends State<CriarLook> {
     return '$dia/$mes/${agora.year}';
   }
 
-  // Abre um modal inferior para escolher uma peça do guarda-roupa para o quadrante clicado
   void _abrirSeletorDePeca(String nomeCategoria, String chaveSlot) {
+    final bool temaEscuro = Theme.of(context).brightness == Brightness.dark;
+    const Color dourado = Color(0xFFF7CF43);
+
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: temaEscuro ? const Color(0xFF1F1A2C) : Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (context) {
         return Padding(
@@ -110,10 +105,10 @@ class _CriarLookState extends State<CriarLook> {
             children: [
               Text(
                 'Selecionar $nomeCategoria',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
+                style: TextStyle(
+                  fontFamily: 'AbrilFatface',
+                  fontSize: 20,
+                  color: temaEscuro ? Colors.white : const Color(0xFF2D005C),
                 ),
               ),
               const SizedBox(height: 12),
@@ -166,9 +161,13 @@ class _CriarLookState extends State<CriarLook> {
                         },
                         child: Container(
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF7F4F0),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.amber.shade200),
+                            color: temaEscuro
+                                ? const Color(0xFF14101D)
+                                : const Color(0xFFFAF6EE),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: dourado.withValues(alpha: 0.7),
+                            ),
                           ),
                           padding: const EdgeInsets.all(8),
                           child: Column(
@@ -227,7 +226,6 @@ class _CriarLookState extends State<CriarLook> {
         : _ocasiaoController.text.trim();
     final String anotacoesLook = _anotacoesController.text.trim();
 
-    // Cria o mapa completo do look para ser enviado de volta à tela MeusLooks
     final Map<String, dynamic> novoLook = {
       'id': DateTime.now().millisecondsSinceEpoch.toString(),
       'titulo': nomeLook,
@@ -244,183 +242,9 @@ class _CriarLookState extends State<CriarLook> {
       ],
     };
 
-    debugPrint('Salvando Look: $nomeLook | $ocasiaoLook | $anotacoesLook');
-
-    // Retorna para a tela MeusLooks enviando o novo card criado
     Navigator.pop(context, novoLook);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor:
-          Colors.white, // Define o fundo branco limpo conforme o protótipo
-      body: SafeArea(
-        // Impede que o conteúdo suma sob entalhes de tela (notch da câmera)
-        child: SingleChildScrollView(
-          // Permite rolar a tela se os campos ou o teclado ocuparem muito espaço
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 24.0,
-              vertical: 10.0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ==================================================
-                // TOPO: BOTÃO VOLTAR E TÍTULO PRINCIPAL
-                // ==================================================
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton(
-                      icon: const Icon(
-                        Icons.arrow_back_ios,
-                        color: Colors.purple,
-                        size: 20,
-                      ),
-                      onPressed: () {
-                        Navigator.pop(
-                          context,
-                        ); // Comando para retornar à tela anterior
-                      },
-                    ),
-                    const Text(
-                      "Criar look",
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black,
-                      ),
-                    ),
-                    const SizedBox(width: 40), // Espaçador para manter o título centralizado por simetria
-                  ],
-                ),
-                const SizedBox(height: 20),
-                // ==================================================
-                // BARRA HORIZONTAL DE SELEÇÃO DE CATEGORIAS
-                // ==================================================
-                Row(
-                  mainAxisAlignment: MainAxisAlignment
-                      .spaceAround, // Distribui igualmente os botões redondos
-                  children: categoriasDeSelecao.map((cat) {
-                    return GestureDetector(
-                      onTap: () => _abrirSeletorDePeca(
-                        cat['nome'] as String,
-                        cat['chave'] as String,
-                      ),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.grey.shade300,
-                                width: 1,
-                              ), // Contorno cinza suave
-                            ),
-                            child: Icon(
-                              cat['icone'],
-                              color: Colors.purple,
-                              size: 24,
-                            ), // Ícone representativo
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            cat['nome'],
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Colors.black87,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 25),
-                // ==================================================
-                // PAINEL CENTRAL DE VISUALIZAÇÃO DO LOOK (Quadrante 2x2)
-                // ==================================================
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16.0),
-                  decoration: BoxDecoration(
-                    color: const Color(
-                      0xFFF7F4F0,
-                    ), // Cor bege/cinza suave de fundo idêntica à imagem
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: GridView.count(
-                    shrinkWrap: true, // Força o GridView a usar apenas o espaço necessário do conteúdo
-                    physics: const NeverScrollableScrollPhysics(), // Desativa a rolagem interna do Grid
-                    crossAxisCount: 2, // Define a divisão em 2 colunas
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                    children: [
-                      // Renderização automatizada de cada pedaço do look
-                      _construirItemDoLook(lookSelecionado['blusa']!),
-                      _construirItemDoLook(lookSelecionado['calca']!),
-                      _construirItemDoLook(lookSelecionado['bolsa']!),
-                      _construirItemDoLook(lookSelecionado['calcado']!),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 25),
-                // ==================================================
-                // FORMULÁRIO: CAMPOS DE TEXTO AUTOMATIZADOS (TextFields)
-                // ==================================================
-                _construirCampoDeTexto("Nome do look", _nomeController),
-                const SizedBox(height: 16),
-                _construirCampoDeTexto("Ocasião", _ocasiaoController),
-                const SizedBox(height: 16),
-                _construirCampoDeTexto("Anotações", _anotacoesController),
-                const SizedBox(height: 30),
-                // ==================================================
-                // BOTÃO INFERIOR ROXO: SALVAR LOOK
-                // ==================================================
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color.fromRGBO(
-                        81,
-                        17,
-                        147,
-                        1,
-                      ), // Roxo escuro do layout original
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          25,
-                        ), // Bordas arredondadas e ovais
-                      ),
-                    ),
-                    onPressed: _salvarLook,
-                    child: const Text(
-                      "Salvar look",
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // Função auxiliar para criar os blocos de imagem internos do painel central
   Widget _construirItemDoLook(Map<String, String> pecaData) {
     final String tipo = pecaData['tipo'] ?? 'asset';
     final String valor = pecaData['valor'] ?? '';
@@ -446,7 +270,6 @@ class _CriarLookState extends State<CriarLook> {
       child: Image.asset(
         valor,
         fit: BoxFit.contain,
-        // Fallback: se a imagem física não existir na pasta assets, coloca um cabide cinza para o app não quebrar
         errorBuilder: (context, error, stackTrace) {
           return const Icon(Icons.checkroom, size: 48, color: Colors.grey);
         },
@@ -454,46 +277,192 @@ class _CriarLookState extends State<CriarLook> {
     );
   }
 
-  // Função auxiliar para construir e padronizar as caixas de digitação (formulários)
   Widget _construirCampoDeTexto(
     String label,
     TextEditingController controlador,
+    Color corCard,
+    Color corTitulo,
+    Color dourado,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            color: Colors.black87,
+            color: corTitulo,
           ),
         ),
         const SizedBox(height: 6),
         Container(
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: Colors.amber.shade200,
-              width: 1.5,
-            ), // Borda fina amarela do design original
+            color: corCard,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: dourado, width: 1.5),
           ),
           child: TextField(
-            controller: controlador, // Vincula o controlador dinâmico
-            style: const TextStyle(fontSize: 14, color: Colors.black),
+            controller: controlador,
+            style: const TextStyle(fontSize: 14),
             decoration: const InputDecoration(
-              border:
-                  InputBorder.none, // Oculta a linha padrão inferior do Flutter
+              border: InputBorder.none,
               contentPadding: EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 12,
-              ), // Alinhamento interno do texto
+              ),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool temaEscuro = Theme.of(context).brightness == Brightness.dark;
+    const Color roxoPrincipal = Color(0xFF4A1A94);
+    const Color dourado = Color(0xFFF7CF43);
+    final Color corTitulo = temaEscuro ? Colors.white : const Color(0xFF2D005C);
+    final Color corCard = temaEscuro ? const Color(0xFF1F1A2C) : Colors.white;
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 12.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // TOPO
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    icon: Icon(
+                      Icons.arrow_back_ios_new,
+                      color: corTitulo,
+                      size: 20,
+                    ),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                  Text(
+                    "Criar look",
+                    style: TextStyle(
+                      fontFamily: 'AbrilFatface',
+                      fontSize: 22,
+                      color: corTitulo,
+                    ),
+                  ),
+                  const SizedBox(width: 40),
+                ],
+              ),
+              const SizedBox(height: 18),
+              // CATEGORIAS
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: categoriasDeSelecao.map((cat) {
+                  return GestureDetector(
+                    onTap: () => _abrirSeletorDePeca(
+                      cat['nome'] as String,
+                      cat['chave'] as String,
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: corCard,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: dourado, width: 1.5),
+                          ),
+                          child: Icon(
+                            cat['icone'],
+                            color: temaEscuro ? dourado : roxoPrincipal,
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          cat['nome'],
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: corTitulo,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 22),
+              // PAINEL 2X2
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16.0),
+                decoration: BoxDecoration(
+                  color: corCard,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: dourado.withValues(alpha: 0.7),
+                    width: 1.5,
+                  ),
+                ),
+                child: GridView.count(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 16,
+                  mainAxisSpacing: 16,
+                  children: [
+                    _construirItemDoLook(lookSelecionado['blusa']!),
+                    _construirItemDoLook(lookSelecionado['calca']!),
+                    _construirItemDoLook(lookSelecionado['bolsa']!),
+                    _construirItemDoLook(lookSelecionado['calcado']!),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              // FORMULÁRIO
+              _construirCampoDeTexto(
+                "Nome do look",
+                _nomeController,
+                corCard,
+                corTitulo,
+                dourado,
+              ),
+              const SizedBox(height: 16),
+              _construirCampoDeTexto(
+                "Ocasião",
+                _ocasiaoController,
+                corCard,
+                corTitulo,
+                dourado,
+              ),
+              const SizedBox(height: 16),
+              _construirCampoDeTexto(
+                "Anotações",
+                _anotacoesController,
+                corCard,
+                corTitulo,
+                dourado,
+              ),
+              const SizedBox(height: 28),
+              // BOTÃO SALVAR
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: _salvarLook,
+                  icon: const Icon(Icons.check_rounded, color: dourado),
+                  label: const Text("Salvar look"),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
