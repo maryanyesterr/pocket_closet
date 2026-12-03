@@ -232,7 +232,7 @@ class TelaBoasVindas extends StatelessWidget {
 }
 
 // ============================================================================
-// WIDGET DA LOGO COM O TEXTO APARECENDO E DESAPARECENDO SEM CORTAR O "O"
+// WIDGET DA LOGO COM O TEXTO APARECENDO E DESAPARECENDO 
 // ============================================================================
 
 class _AnimatedPocketLogo extends StatefulWidget {

@@ -444,7 +444,7 @@ class _HomeState extends State<Home> {
                         child: Padding(
                           padding: const EdgeInsets.all(14),
                           child: Image.asset(
-                            'assets/imgs/Roupas-TelaHome.png',
+                            'assets/imgs/destaque.png',
                             fit: BoxFit.contain,
                             errorBuilder: (context, error, stackTrace) {
                               return Column(

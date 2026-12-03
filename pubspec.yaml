@@ -86,14 +86,14 @@ flutter:
   fonts:
     - family: AbrilFatface
       fonts:
-        - asset: fontes/Abril_Fatface/AbrilFatface-Regular.ttf
+        - asset: assets/fontes/Abril_Fatface/AbrilFatface-Regular.ttf
 
     - family: Roboto
       fonts:
-        - asset: fontes/Roboto/Roboto-Regular.ttf
-        - asset: fontes/Roboto/Roboto-Medium.ttf
+        - asset: assets/fontes/Roboto/Roboto-Regular.ttf
+        - asset: assets/fontes/Roboto/Roboto-Medium.ttf
           weight: 500
-        - asset: fontes/Roboto/Roboto-Bold.ttf
+        - asset: assets/fontes/Roboto/Roboto-Bold.ttf
           weight: 700
 
   #
